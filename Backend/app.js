@@ -1,10 +1,13 @@
 import dotenv from "dotenv";
-dotenv.config();
-
 import express from "express";
 import cors from "cors";
 import path from "path";
+import { fileURLToPath } from "url";
 import { verifyToken } from "./src/middlewares/auth.middleware.js";
+
+const backendDirectory = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: path.join(backendDirectory, ".env") });
+
 const app = express(); // Crear instancia de Express
 
 app.use(cors());
