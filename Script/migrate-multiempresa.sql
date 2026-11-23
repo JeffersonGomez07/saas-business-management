@@ -1,6 +1,11 @@
 USE SaaS;
 GO
 
+IF OBJECT_ID('dbo.DetalleVenta', 'U') IS NOT NULL
+   AND COL_LENGTH('dbo.DetalleVenta', 'CostoUnitario') IS NULL
+    ALTER TABLE dbo.DetalleVenta ADD CostoUnitario DECIMAL(10,2) NULL;
+GO
+
 IF OBJECT_ID('dbo.companies', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.companies (

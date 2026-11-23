@@ -13,10 +13,10 @@ export const obtenerReportes = async (desde, hasta, companyId) => {
     const reportes = await request.query(`
         SELECT
             ISNULL(SUM(dv.subtotal),0) AS Ingresos,
-            ISNULL(SUM(dv.cantidad * p.costo),0) AS Costos
+            COUNT(dv.Id) AS Detalles,
+            SUM(CASE WHEN dv.CostoUnitario IS NULL THEN 1 ELSE 0 END) AS CostosFaltantes,
+            SUM(CASE WHEN dv.CostoUnitario IS NOT NULL THEN dv.cantidad * dv.CostoUnitario ELSE 0 END) AS CostosRegistrados
         FROM DetalleVenta dv
-        INNER JOIN Productos p
-            ON dv.productoId = p.id AND p.company_id = @companyId
         INNER JOIN Ventas v
             ON dv.ventaId = v.id AND dv.company_id = @companyId
         WHERE
@@ -31,22 +31,23 @@ export const obtenerReportes = async (desde, hasta, companyId) => {
 
 
     const ingresos = Number(datos.Ingresos);
-    const costos = Number(datos.Costos);
-
-
-    const ganancia = ingresos - costos;
-
-
-    const margenGanancia = calcularMargen(
-        ingresos,
-        costos
-    );
+    const detalles = Number(datos.Detalles);
+    const detallesSinCosto = Number(datos.CostosFaltantes || 0);
+    const costosCompletos = detallesSinCosto === 0;
+    const costos = costosCompletos ? Number(datos.CostosRegistrados || 0) : null;
+    const ganancia = costosCompletos ? ingresos - costos : null;
+    const margenGanancia = costosCompletos
+        ? calcularMargen(ingresos, costos)
+        : null;
 
     return {
         Ingresos: ingresos,
         Costos: costos,
         Ganancia: ganancia,
-        MargenGanancia: margenGanancia
+        MargenGanancia: margenGanancia,
+        CostosCompletos: costosCompletos,
+        DetallesSinCosto: detallesSinCosto,
+        Detalles: detalles
     };
 };
 export const analisisFinanciero = async (desde, hasta, companyId) => {
@@ -56,21 +57,63 @@ export const analisisFinanciero = async (desde, hasta, companyId) => {
       .input("hasta", sql.Date, hasta)
       .input("companyId", sql.Int, companyId)
       .query(`
+      WITH ventasMensuales AS (
+        SELECT
+          YEAR(v.Fecha) AS anio,
+          MONTH(v.Fecha) AS numeroMes,
+          SUM(v.Total) AS ventas
+        FROM Ventas v
+        WHERE v.Estado = 'Completada'
+          AND v.company_id = @companyId
+          AND (@desde IS NULL OR v.Fecha >= @desde)
+          AND (@hasta IS NULL OR v.Fecha < DATEADD(day, 1, @hasta))
+        GROUP BY YEAR(v.Fecha), MONTH(v.Fecha)
+      ),
+      costosMensuales AS (
+        SELECT
+          YEAR(v.Fecha) AS anio,
+          MONTH(v.Fecha) AS numeroMes,
+          COUNT(dv.Id) AS detalles,
+          SUM(CASE WHEN dv.CostoUnitario IS NULL THEN 1 ELSE 0 END) AS costosFaltantes,
+          SUM(CASE WHEN dv.CostoUnitario IS NOT NULL THEN dv.Cantidad * dv.CostoUnitario ELSE 0 END) AS costosRegistrados
+        FROM Ventas v
+        INNER JOIN DetalleVenta dv
+          ON dv.VentaId = v.Id
+          AND dv.company_id = @companyId
+        WHERE v.Estado = 'Completada'
+          AND v.company_id = @companyId
+          AND (@desde IS NULL OR v.Fecha >= @desde)
+          AND (@hasta IS NULL OR v.Fecha < DATEADD(day, 1, @hasta))
+        GROUP BY YEAR(v.Fecha), MONTH(v.Fecha)
+      )
       SELECT
-          MONTH(v.fecha) AS numeroMes,
-          LEFT(DATENAME(MONTH, v.fecha), 3) AS mes,
-          SUM(v.total) AS ventas,
-          0 AS gastos,
-          SUM(v.total) AS ganancia
-          FROM ventas v
-          WHERE v.estado = 'Completada'
-            AND v.company_id = @companyId
-            AND (@desde IS NULL OR v.fecha >= @desde)
-            AND (@hasta IS NULL OR v.fecha < DATEADD(day, 1, @hasta))
-          GROUP BY 
-              MONTH(v.fecha),
-              DATENAME(MONTH, v.fecha)
-          ORDER BY numeroMes;
+        ventasMensuales.anio,
+        ventasMensuales.numeroMes,
+        LEFT(DATENAME(MONTH, DATEFROMPARTS(ventasMensuales.anio, ventasMensuales.numeroMes, 1)), 3) AS mes,
+        ventasMensuales.ventas,
+        CASE
+          WHEN ISNULL(costosMensuales.costosFaltantes, 0) > 0
+            OR (ISNULL(costosMensuales.detalles, 0) = 0 AND ventasMensuales.ventas <> 0)
+          THEN CAST(NULL AS DECIMAL(19,2))
+          ELSE ISNULL(costosMensuales.costosRegistrados, 0)
+        END AS gastos,
+        CASE
+          WHEN ISNULL(costosMensuales.costosFaltantes, 0) > 0
+            OR (ISNULL(costosMensuales.detalles, 0) = 0 AND ventasMensuales.ventas <> 0)
+          THEN CAST(NULL AS DECIMAL(19,2))
+          ELSE ventasMensuales.ventas - ISNULL(costosMensuales.costosRegistrados, 0)
+        END AS ganancia,
+        CASE
+          WHEN ISNULL(costosMensuales.costosFaltantes, 0) > 0
+            OR (ISNULL(costosMensuales.detalles, 0) = 0 AND ventasMensuales.ventas <> 0)
+          THEN CAST(0 AS BIT)
+          ELSE CAST(1 AS BIT)
+        END AS costosCompletos
+      FROM ventasMensuales
+      LEFT JOIN costosMensuales
+        ON costosMensuales.anio = ventasMensuales.anio
+        AND costosMensuales.numeroMes = ventasMensuales.numeroMes
+      ORDER BY ventasMensuales.anio, ventasMensuales.numeroMes;
     `);
   return ventas.recordset;
 };

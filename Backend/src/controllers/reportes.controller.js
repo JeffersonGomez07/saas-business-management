@@ -155,17 +155,20 @@ export const exportarPDF = async(req,res)=>{
 
 
     doc.text(
-      `Costos: ₡${reporte.Costos.toLocaleString()}`
+      `Costo de productos vendidos: ${reporte.Costos == null ? "No disponible (faltan costos unitarios)" : `₡${reporte.Costos.toLocaleString()}`}`
     );
 
-
     doc.text(
-      `Ganancia: ₡${reporte.Ganancia.toLocaleString()}`
+      `Ganancia bruta: ${reporte.Ganancia == null ? "No disponible (faltan costos unitarios)" : `₡${reporte.Ganancia.toLocaleString()}`}`
     );
 
-
     doc.text(
-      `Margen: ${reporte.MargenGanancia}%`
+      `Margen bruto: ${reporte.MargenGanancia == null ? "No disponible" : `${reporte.MargenGanancia}%`}`
+    );
+
+    doc.moveDown();
+    doc.fontSize(9).text(
+      "La ganancia bruta resta el costo registrado de los productos vendidos. No incluye gastos operativos."
     );
 
 

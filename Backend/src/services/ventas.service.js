@@ -149,7 +149,7 @@ export const registrarVenta = async (datos, companyId) => {
         .input("companyId", sql.Int, companyId)
 
         .query(`
-          SELECT Precio
+          SELECT Precio, Costo
           FROM Productos
           WHERE Id=@productoId AND company_id=@companyId AND Activo=1
         `);
@@ -175,6 +175,7 @@ export const registrarVenta = async (datos, companyId) => {
         .input("productoId", item.productoId)
         .input("cantidad", item.cantidad)
         .input("precio", precio)
+        .input("costoUnitario", sql.Decimal(10,2), detalle.recordset[0].Costo ?? null)
         .input("subtotal", subtotal)
         .input("companyId", sql.Int, companyId)
 
@@ -185,8 +186,9 @@ export const registrarVenta = async (datos, companyId) => {
             ProductoId,
             Cantidad,
             PrecioUnitario,
-            Subtotal
-            , company_id
+            Subtotal,
+            CostoUnitario,
+            company_id
           )
 
           VALUES
@@ -195,8 +197,9 @@ export const registrarVenta = async (datos, companyId) => {
             @productoId,
             @cantidad,
             @precio,
-            @subtotal
-            , @companyId
+            @subtotal,
+            @costoUnitario,
+            @companyId
           )
         `);
 

@@ -13,6 +13,7 @@ import Clientes from "../pages/Clientes";
 import Reportes from "../pages/Reportes";
 import Configuracion from "../pages/Configuracion";
 import Notificaciones from "../pages/Notificaciones";
+import AI from "../pages/AI";
 
 export const router = createBrowserRouter([
   
@@ -68,6 +69,10 @@ export const router = createBrowserRouter([
           {
             path: "notificaciones",
             element: <Notificaciones />,
+          },
+          {
+            path: "ai",
+            element: <AI />,
           },
         ],
       },

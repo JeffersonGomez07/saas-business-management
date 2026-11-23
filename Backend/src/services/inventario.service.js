@@ -1,16 +1,17 @@
 import pool from "../config/db.js";
 import sql from "mssql";
-import { validarProducto } from "../validators/inventario.validator.js";
+import { validarCosto, validarProducto } from "../validators/inventario.validator.js";
 
 export const obtenerInventario = async (companyId) => {
   
     const result = await pool.request().input("companyId", sql.Int, companyId).query(`
       SELECT
           COUNT(*) AS totalProductos,
-          SUM(Stock * Precio) AS valorInventario,
-          SUM(CASE WHEN Stock <= 5 THEN 1 ELSE 0 END) AS productosBajoStock
+          ISNULL(SUM(Stock * Precio), 0) AS valorInventario,
+          ISNULL(SUM(CASE WHEN Stock <= MinStock THEN 1 ELSE 0 END), 0) AS productosBajoStock
       FROM Productos
-      WHERE company_id = @companyId;
+      WHERE company_id = @companyId
+        AND Activo = 1;
     `);
 
     return result.recordset[0];
@@ -28,6 +29,7 @@ export const listadoProductos = async (companyId) => {
               p.Stock,
               p.MinStock,
               p.Precio,
+              p.Costo,
               pr.Nombre AS Proveedor,
               p.Estado
               FROM Productos p
@@ -86,7 +88,6 @@ export const eliminarProducto = async(id, companyId)=>{
 
 export const actualizarProducto = async(id, datos, companyId)=>{
 
-
     const {
         nombre,
         sku,
@@ -94,8 +95,13 @@ export const actualizarProducto = async(id, datos, companyId)=>{
         proveedor,
         precio,
         stock,
-        minStock
+        minStock,
+        costo
     } = datos;
+    const actualizarCosto = Object.hasOwn(datos, "costo");
+    if (actualizarCosto) {
+        validarCosto(costo);
+    }
 
     const categoriaResult = await pool.request()
       .input("categoria", sql.VarChar, categoria)
@@ -125,6 +131,8 @@ export const actualizarProducto = async(id, datos, companyId)=>{
     .input("categoriaId", sql.Int, categoriaResult.recordset[0].Id)
     .input("proveedorId", sql.Int, proveedorId)
     .input("precio",precio)
+    .input("costo", sql.Decimal(10,2), costo === "" || costo == null ? null : Number(costo))
+    .input("actualizarCosto", sql.Bit, actualizarCosto)
     .input("stock",stock)
     .input("minStock", sql.Int, minStock)
     .input("companyId", sql.Int, companyId)
@@ -137,6 +145,7 @@ export const actualizarProducto = async(id, datos, companyId)=>{
             idCategoria=@categoriaId,
             ProveedorId=@proveedorId,
             Precio=@precio,
+            Costo=CASE WHEN @actualizarCosto = 1 THEN @costo ELSE Costo END,
             Stock=@stock,
             MinStock=@minStock,
             FechaActualizacion=GETDATE()
@@ -166,7 +175,8 @@ export const agregarProducto = async(datos, companyId)=>{
       proveedor,
       precio,
       stock,
-      minStock
+      minStock,
+      costo
     } = datos;
 
     // Buscar id de categoría
@@ -217,6 +227,7 @@ export const agregarProducto = async(datos, companyId)=>{
       .input("SKU", sql.VarChar, sku)
       .input("ProveedorId", sql.Int, proveedorId)
       .input("MinStock", sql.Int, minStock)
+      .input("Costo", sql.Decimal(10,2), costo === "" || costo == null ? null : Number(costo))
       .input("companyId", sql.Int, companyId)
       .query(`
         INSERT INTO Productos
@@ -228,6 +239,7 @@ export const agregarProducto = async(datos, companyId)=>{
           SKU,
           ProveedorId,
           MinStock,
+          Costo,
           company_id
         )
         VALUES
@@ -239,6 +251,7 @@ export const agregarProducto = async(datos, companyId)=>{
           @SKU,
           @ProveedorId,
           @MinStock,
+          @Costo,
           @companyId
         )
       `);

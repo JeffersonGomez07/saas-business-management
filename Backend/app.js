@@ -22,6 +22,7 @@ import ventasRoutes from "./src/routes/ventas.routes.js";
 import inventarioRoutes from "./src/routes/inventario.routes.js";
 import clientesRoutes from "./src/routes/clientes.routes.js";
 import reportesRoutes from "./src/routes/reportes.routes.js";
+import aiRoutes from "./src/routes/ai.routes.js";
 import profileRoutes from "./src/routes/profile.routes.js";
 import notificacionesRoutes from "./src/routes/notificaciones.routes.js"
 import invitacionesRoutes from "./src/routes/invitaciones.routes.js";
@@ -45,6 +46,7 @@ app.use("/api", inventarioRoutes);
 app.use("/api", clientesRoutes);
 // Registrar las rutas de reportes
 app.use("/api/reportes", reportesRoutes);
+app.use("/api/ai", aiRoutes);
 // Registrar las rutas de profiles
 app.use("/api/profile", profileRoutes);
 app.use("/api/companies/invitations", invitacionesRoutes);

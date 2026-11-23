@@ -23,6 +23,7 @@ type listadoProducto = {
   Categoria: string;
   Stock: number;
   Precio: number;
+  Costo: number | null;
   Proveedor: string ;
   Estado: string;
   MinStock: number;
@@ -114,6 +115,7 @@ export default function Inventario() {
     categoria: "",
     proveedor: "",
     precio: "",
+    costo: "",
     stock: "",
     minStock: ""
   });
@@ -126,6 +128,7 @@ export default function Inventario() {
       categoria: producto.Categoria,
       proveedor: producto.ProveedorId?.toString() ?? "",
       precio: producto.Precio.toString(),
+      costo: producto.Costo?.toString() ?? "",
       stock: producto.Stock.toString(),
       minStock: producto.MinStock.toString()
     });
@@ -202,6 +205,7 @@ const agregarProducto = async () => {
           categoria: formData.categoria,
           proveedor: formData.proveedor ? Number(formData.proveedor) : null,
           precio: Number(formData.precio),
+          costo: formData.costo === "" ? null : Number(formData.costo),
           stock: Number(formData.stock),
           minStock: Number(formData.minStock),
         }),
@@ -240,6 +244,7 @@ const actualizarProducto = async () => {
           categoria: formData.categoria,
           proveedor: formData.proveedor ? Number(formData.proveedor) : null,
           precio: Number(formData.precio),
+          costo: formData.costo === "" ? null : Number(formData.costo),
           stock: Number(formData.stock),
           minStock: Number(formData.minStock),
         }),
@@ -263,6 +268,7 @@ const actualizarProducto = async () => {
       categoria: "",
       proveedor: "",
       precio: "",
+      costo: "",
       stock: "",
       minStock: "",
     });
@@ -298,7 +304,7 @@ const cargarProductos = async () => {
 
   const getStockStatus = (stock: number, minStock: number) => {
     if (stock === 0) return { label: "Agotado", color: "bg-red-100 text-red-700" };
-    if (stock < minStock)
+    if (stock <= minStock)
       return { label: "Bajo Stock", color: "bg-yellow-100 text-yellow-700" };
     return { label: "En Stock", color: "bg-green-100 text-green-700" };
   };
@@ -331,6 +337,7 @@ const cargarProductos = async () => {
                   categoria:"",
                   proveedor:"",
                   precio:"",
+                  costo:"",
                   stock:"",
                   minStock:""
                 });
@@ -428,7 +435,7 @@ const cargarProductos = async () => {
                   </Select>
                 </div>
               </div>
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div className="space-y-2">
                   <Label>Precio</Label>
                 <Input
@@ -441,6 +448,24 @@ const cargarProductos = async () => {
                         })
                     }
                 />
+                </div>
+                <div className="space-y-2">
+                  <Label>Costo unitario</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={formData.costo}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        costo: e.target.value
+                      })
+                    }
+                  />
+                  <p className="text-xs text-slate-500">
+                    Se usa para calcular la ganancia bruta.
+                  </p>
                 </div>
                 <div className="space-y-2">
                   <Label>Stock Inicial</Label>
@@ -483,6 +508,7 @@ const cargarProductos = async () => {
                           categoria:"",
                           proveedor:"",
                           precio:"",
+                          costo:"",
                           stock:"",
                           minStock:""
                       });
@@ -602,7 +628,7 @@ const cargarProductos = async () => {
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <span>{obtenerListadoProductos.Stock}</span>
-                          {obtenerListadoProductos.Stock < obtenerListadoProductos.MinStock && (
+                          {obtenerListadoProductos.Stock <= obtenerListadoProductos.MinStock && (
                             <AlertTriangle className="w-4 h-4 text-yellow-600" />
                           )}
                         </div>

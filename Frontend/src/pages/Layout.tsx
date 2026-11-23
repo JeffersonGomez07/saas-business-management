@@ -14,7 +14,8 @@ import {
   LogOut,
   Menu,
   X,
-  Zap
+  Zap,
+  Bot,
 } from "lucide-react";
 import api from "../service/api";
 
@@ -73,6 +74,7 @@ export default function Layout() {
     { path: "/app/inventario", icon: Package, label: "Inventario" },
     { path: "/app/clientes", icon: Users, label: "Clientes" },
     { path: "/app/reportes", icon: FileText, label: "Reportes" },
+    { path: "/app/ai", icon: Bot, label: "JGManager AI" },
     { path: "/app/configuracion", icon: Settings, label: "Configuración" },
   ];
   const handleLogout = () => {

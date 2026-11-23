@@ -8,15 +8,18 @@ import api, { apiFetch } from "../service/api";
 
 type reporteTotal = {
   Ingresos : number;
-  Costos : number;
-  Ganancia : number;
-  MargenGanancia : number;
+  Costos : number | null;
+  Ganancia : number | null;
+  MargenGanancia : number | null;
+  CostosCompletos: boolean;
+  DetallesSinCosto: number;
 }; 
 type VentaMensual = {
   mes: string;
   ventas: number;
-  gastos: number;
-  ganancia: number;
+  gastos: number | null;
+  ganancia: number | null;
+  costosCompletos: boolean;
 };
 
 type VentaCategoria = {
@@ -150,22 +153,28 @@ const exportarPDF = async () => {
     bgColor: "bg-green-100",
   },
   {
-    titulo: "Costos",
-    valor: `₡${reporte?.Costos.toLocaleString("es-CR") ?? 0}`,
+    titulo: "Costo de productos vendidos",
+    valor: reporte?.Costos == null
+      ? "No disponible"
+      : `₡${reporte.Costos.toLocaleString("es-CR")}`,
     icon: DollarSign,
     color: "text-red-600",
     bgColor: "bg-red-100",
   },
   {
-    titulo: "Ganancia",
-    valor: `₡${reporte?.Ganancia.toLocaleString("es-CR") ?? 0}`,
+    titulo: "Ganancia bruta",
+    valor: reporte?.Ganancia == null
+      ? "No disponible"
+      : `₡${reporte.Ganancia.toLocaleString("es-CR")}`,
     icon: TrendingUp,
     color: "text-blue-600",
     bgColor: "bg-blue-100",
   },
   {
-    titulo: "Margen de Ganancia",
-    valor: `${reporte?.MargenGanancia ?? 0}%`,
+    titulo: "Margen bruto",
+    valor: reporte?.MargenGanancia == null
+      ? "No disponible"
+      : `${reporte.MargenGanancia}%`,
     icon: TrendingUp,
     color: "text-orange-600",
     bgColor: "bg-orange-100",
@@ -227,12 +236,21 @@ const exportarPDF = async () => {
         ))}
       </div>
 
-      {/* Ventas vs Gastos vs Ganancias */}
+      {reporte?.CostosCompletos === false && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          No se puede calcular la ganancia bruta con precisión porque hay productos vendidos sin costo unitario registrado. Completa ese dato en Inventario.
+        </p>
+      )}
+
+      {/* Ventas vs costo de productos vs ganancia bruta */}
       <Card>
         <CardHeader>
           <CardTitle>Análisis Financiero</CardTitle>
         </CardHeader>
         <CardContent>
+          <p className="mb-4 text-sm text-slate-600">
+            La ganancia bruta resta el costo registrado de los productos vendidos; no incluye gastos operativos.
+          </p>
           <ResponsiveContainer width="100%" height={350}>
             <AreaChart data={ventasMensuales}>
               <defs>
@@ -268,7 +286,7 @@ const exportarPDF = async () => {
                 stroke="#ef4444"
                 fillOpacity={1}
                 fill="url(#colorGastos)"
-                name="Gastos"
+                name="Costo de productos"
               />
               <Area
                 type="monotone"
@@ -276,7 +294,7 @@ const exportarPDF = async () => {
                 stroke="#10b981"
                 fillOpacity={1}
                 fill="url(#colorGanancia)"
-                name="Ganancia"
+                name="Ganancia bruta"
               />
             </AreaChart>
           </ResponsiveContainer>
@@ -357,7 +375,7 @@ const exportarPDF = async () => {
                 dataKey="ganancia"
                 stroke="#10b981"
                 strokeWidth={3}
-                name="Ganancia Neta"
+                name="Ganancia bruta"
               />
             </LineChart>
           </ResponsiveContainer>
