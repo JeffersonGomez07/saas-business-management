@@ -30,10 +30,6 @@ export const router = createBrowserRouter([
     path: "/registro",
     element: <Register />,
   },
-  {
-    path: "/",
-    element: <Ventas />,
-  },
   //  APP PROTEGIDA
   {
     element: <PrivateRoute />,

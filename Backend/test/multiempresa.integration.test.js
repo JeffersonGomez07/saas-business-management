@@ -222,6 +222,27 @@ test(
       }, claimsA.companyId),
       /Producto no encontrado/
     );
+        const leerStockA = async () => {
+      const r = await pool.request()
+        .input("id", sql.Int, productIdA.recordset[0].Id)
+        .input("companyId", sql.Int, claimsA.companyId)
+        .query("SELECT Stock FROM Productos WHERE Id=@id AND company_id=@companyId");
+      return r.recordset[0].Stock;
+    };
+
+    // El producto A tenía stock 9 y se vendió 1 unidad
+    assert.equal(await leerStockA(), 8);
+
+    await assert.rejects(
+      sales.registrarVenta({
+        clienteId: clientA.Id,
+        metodoPago: "Efectivo",
+        productos: [{ productoId: productIdA.recordset[0].Id, cantidad: 999 }],
+      }, claimsA.companyId),
+      /Stock insuficiente/
+    );
+    // La venta fallida hizo rollback: el stock no cambió
+    assert.equal(await leerStockA(), 8);
     await assert.rejects(
       inventory.eliminarProducto(productIdB.recordset[0].Id, claimsA.companyId),
       /Producto no encontrado/

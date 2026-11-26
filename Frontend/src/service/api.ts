@@ -1,7 +1,10 @@
 import axios from "axios";
 
+export const API_URL: string =
+  import.meta.env.VITE_API_URL ?? "http://localhost:4000";
+
 export const apiFetch = async (
-  input: RequestInfo | URL,
+  input: string,
   init: RequestInit = {}
 ): Promise<Response> => {
   const headers = new Headers(init.headers);
@@ -11,7 +14,9 @@ export const apiFetch = async (
     headers.set("Authorization", `Bearer ${token}`);
   }
 
-  const response = await fetch(input, { ...init, headers });
+  const url = input.startsWith("http") ? input : `${API_URL}${input}`;
+  const response = await fetch(url, { ...init, headers });
+
   if (response.status === 401) {
     localStorage.removeItem("token");
     window.location.href = "/login";
@@ -19,8 +24,8 @@ export const apiFetch = async (
   return response;
 };
 
-const API = axios.create({ // Crear instancia de Axios con configuración base
-  baseURL: "http://localhost:4000" // url backend
+const API = axios.create({
+  baseURL: API_URL,
 });
 
 API.interceptors.request.use((config) => {
@@ -45,4 +50,3 @@ API.interceptors.response.use(
 );
 
 export default API;
-

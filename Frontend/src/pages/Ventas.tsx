@@ -9,6 +9,7 @@ import { Label } from "../components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Plus, Search, Filter, Eye, Download } from "lucide-react";
 import { apiFetch } from "../service/api";
+import { toast } from "sonner";
 
 type Cliente = {
   Id: number;
@@ -78,26 +79,34 @@ const registrarVenta = async () => {
     return;
   }
 
-  const response = await apiFetch(
-    "http://localhost:4000/api/ventas",
-    {
-      method: "POST",
-
-      headers: {
-        "Content-Type": "application/json",
-      },
-
-      body: JSON.stringify({
-        clienteId: Number(clienteId),
-        metodoPago,
-        productos: productosVenta,
-      }),
-    }
-  );
+  const response = await apiFetch("/api/ventas", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      clienteId: Number(clienteId),
+      metodoPago,
+      productos: productosVenta.map((p) => ({
+        productoId: Number(p.productoId),
+        cantidad: p.cantidad,
+      })),
+    }),
+  });
 
   const data = await response.json();
 
-  console.log(data);
+  if (!response.ok) {
+    toast.error(data.message ?? "No se pudo registrar la venta");
+    return;
+  }
+
+  toast.success(`Venta registrada. Total: ${data.total}`);
+
+  setClienteId("");
+  setMetodoPago("");
+  setProductosVenta([{ productoId: "", cantidad: 1 }]);
+  cargarDatos();
 };
 
 const agregarProducto = () => {
@@ -133,41 +142,32 @@ const eliminarProducto = (index: number) => {
     productosVenta.filter((_, i) => i !== index)
   );
 };
-useEffect(() => {
-  apiFetch("http://localhost:4000/api/clientesVenta")
-    .then((r) => r.json())
-    .then((data) => {
-      console.log(data);
-      setClientes(data);
-    });
+  const [listadoVentas, setListadoVentas] = useState<listadoVenta[]>([]);
 
-  apiFetch("http://localhost:4000/api/productosVenta")
-    .then((r) => r.json())
-    .then((data) => {
-      console.log(data);
-      setProductos(data);
-    });
-}, []);
+  const cargarDatos = () => {
+    apiFetch("/api/clientesVenta")
+      .then((r) => r.json())
+      .then(setClientes)
+      .catch((err) => console.error(err));
+
+    apiFetch("/api/productosVenta")
+      .then((r) => r.json())
+      .then(setProductos)
+      .catch((err) => console.error(err));
+
+    apiFetch("/api/ventas")
+      .then((r) => r.json())
+      .then(setVentas)
+      .catch((err) => console.error(err));
+
+    apiFetch("/api/listado-ventas")
+      .then((r) => r.json())
+      .then(setListadoVentas)
+      .catch((err) => console.error(err));
+  };
 
   useEffect(() => {
-    apiFetch("http://localhost:4000/api/ventas")
-      .then((res) => res.json())
-      .then((data) => {
-        console.log(data);
-        setVentas(data);
-      })
-      .catch((err) => console.error(err));
-  }, []);
-
-  const [listadoVentas, setListadoVentas] = useState<listadoVenta[]>([]); 
-  useEffect(() => {
-    apiFetch("http://localhost:4000/api/listado-ventas")
-      .then((res) => res.json())
-      .then((data) => {
-        console.log(data);
-        setListadoVentas(data);
-      })
-      .catch((err) => console.error(err));
+    cargarDatos();
   }, []);
 
 const filteredVentas = listadoVentas.filter((venta) => {

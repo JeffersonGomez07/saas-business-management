@@ -76,7 +76,6 @@ A full-stack SaaS application for business management built with React, TypeScri
 - Node.js
 - Express 5
 - SQL Server (mssql)
-- PostgreSQL (supported)
 - JWT
 - Bcrypt
 - Multer
@@ -124,7 +123,7 @@ SaaS/
 | Category | Technologies |
 |----------|--------------|
 | Frontend | React, TypeScript, Vite |
-| Styling | Tailwind CSS, Material UI, Radix UI |
+| Styling |
 | Backend | Node.js, Express |
 | Database | SQL Server |
 | Authentication | JWT |

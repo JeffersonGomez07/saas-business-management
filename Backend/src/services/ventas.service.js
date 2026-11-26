@@ -2,7 +2,7 @@ import pool from "../config/db.js";
 import sql from "mssql";
 import { generarCodigoVenta } from "../utils/generarCodigoVenta.js";
 import { validarVenta } from "../validators/ventas.validator.js";
-
+import { ValidationError } from "../utils/errors.js";
 
 export const ventas = async (companyId) => {
 
@@ -24,7 +24,6 @@ export const ventas = async (companyId) => {
 
 
 export const listadoVentas = async (companyId) => {
-
   const result = await pool.request().input("companyId", sql.Int, companyId).query(`
       SELECT
         v.Id,
@@ -34,7 +33,7 @@ export const listadoVentas = async (companyId) => {
         v.Total,
         v.MetodoPago,
         v.Estado,
-        p.Nombre AS Producto
+        STRING_AGG(CONCAT(p.Nombre, ' x', dv.Cantidad), ', ') AS Producto
       FROM Ventas v
       INNER JOIN Clientes c
         ON v.ClienteId = c.Id AND c.company_id = @companyId
@@ -43,206 +42,150 @@ export const listadoVentas = async (companyId) => {
       INNER JOIN Productos p
         ON dv.ProductoId = p.Id AND p.company_id = @companyId
       WHERE v.company_id = @companyId
+      GROUP BY v.Id, v.Codigo, v.Fecha, c.Nombre, v.Total, v.MetodoPago, v.Estado
+      ORDER BY v.Fecha DESC, v.Id DESC
   `);
-
 
   return result.recordset;
 };
 
 
 
-
 export const registrarVenta = async (datos, companyId) => {
+  validarVenta(datos);
 
-
-   validarVenta(datos);
-
-
-    const {
-      clienteId,
-      metodoPago,
-      productos
-    } = datos;
-
-
+  const clienteId = Number(datos.clienteId);
+  const metodoPago = datos.metodoPago.trim();
+  const productos = datos.productos.map((item) => ({
+    productoId: Number(item.productoId),
+    cantidad: Number(item.cantidad),
+  }));
 
   const transaction = new sql.Transaction(pool);
 
-
   try {
-
     await transaction.begin();
 
-
+    // UPDLOCK + HOLDLOCK evita que dos ventas simultáneas generen el mismo código
     const ultimoCodigoResult = await new sql.Request(transaction)
       .input("companyId", sql.Int, companyId)
       .query(`
         SELECT TOP 1 Codigo
-        FROM Ventas
+        FROM Ventas WITH (UPDLOCK, HOLDLOCK)
         WHERE Codigo LIKE 'V%' AND company_id = @companyId
         ORDER BY Id DESC
       `);
 
-
-    const ultimoCodigo = ultimoCodigoResult.recordset[0]?.Codigo;
-
-    const codigoVenta = generarCodigoVenta(ultimoCodigo, companyId);
-
-
+    const codigoVenta = generarCodigoVenta(
+      ultimoCodigoResult.recordset[0]?.Codigo,
+      companyId
+    );
 
     const cliente = await new sql.Request(transaction)
       .input("clienteId", sql.Int, clienteId)
       .input("companyId", sql.Int, companyId)
       .query("SELECT Id FROM Clientes WHERE Id = @clienteId AND company_id = @companyId");
+
     if (!cliente.recordset.length) {
-      throw new Error("Cliente no encontrado");
+      throw new ValidationError("Cliente no encontrado", 404);
     }
 
-    const result = await new sql.Request(transaction)
-
+    const ventaResult = await new sql.Request(transaction)
       .input("codigo", codigoVenta)
-      .input("clienteId", clienteId)
+      .input("clienteId", sql.Int, clienteId)
       .input("metodoPago", metodoPago)
       .input("companyId", sql.Int, companyId)
-
       .query(`
-        INSERT INTO Ventas
-        (
-          Codigo,
-          Fecha,
-          ClienteId,
-          Total,
-          MetodoPago,
-          Estado,
-          company_id
-        )
-
-        VALUES
-        (
-          @codigo,
-          GETDATE(),
-          @clienteId,
-          0,
-          @metodoPago,
-          'Completada',
-          @companyId
-        );
+        INSERT INTO Ventas (Codigo, Fecha, ClienteId, Total, MetodoPago, Estado, company_id)
+        VALUES (@codigo, GETDATE(), @clienteId, 0, @metodoPago, 'Completada', @companyId);
 
         SELECT SCOPE_IDENTITY() AS ventaId;
       `);
 
-
-
-    const ventaId = result.recordset[0].ventaId;
-
-
+    const ventaId = Number(ventaResult.recordset[0].ventaId);
     let total = 0;
 
-
-
     for (const item of productos) {
-
-
       const detalle = await new sql.Request(transaction)
-
-        .input("productoId", item.productoId)
+        .input("productoId", sql.Int, item.productoId)
         .input("companyId", sql.Int, companyId)
-
         .query(`
-          SELECT Precio, Costo
+          SELECT Nombre, Precio, Costo
           FROM Productos
-          WHERE Id=@productoId AND company_id=@companyId AND Activo=1
+          WHERE Id = @productoId AND company_id = @companyId AND Activo = 1
         `);
 
       if (!detalle.recordset.length) {
-        throw new Error("Producto no encontrado");
+        throw new ValidationError("Producto no encontrado", 404);
       }
 
+      const { Nombre, Precio, Costo } = detalle.recordset[0];
 
-      const precio = detalle.recordset[0].Precio;
-
-
-      const subtotal = precio * item.cantidad;
-
-
-      total += subtotal;
-
-
-
-      await new sql.Request(transaction)
-
-        .input("ventaId", ventaId)
-        .input("productoId", item.productoId)
-        .input("cantidad", item.cantidad)
-        .input("precio", precio)
-        .input("costoUnitario", sql.Decimal(10,2), detalle.recordset[0].Costo ?? null)
-        .input("subtotal", subtotal)
+      // Descuenta stock de forma atómica: si no alcanza, no actualiza ninguna fila
+      const stockUpdate = await new sql.Request(transaction)
+        .input("productoId", sql.Int, item.productoId)
+        .input("cantidad", sql.Int, item.cantidad)
         .input("companyId", sql.Int, companyId)
-
         .query(`
-          INSERT INTO DetalleVenta
-          (
-            VentaId,
-            ProductoId,
-            Cantidad,
-            PrecioUnitario,
-            Subtotal,
-            CostoUnitario,
-            company_id
-          )
-
-          VALUES
-          (
-            @ventaId,
-            @productoId,
-            @cantidad,
-            @precio,
-            @subtotal,
-            @costoUnitario,
-            @companyId
-          )
+          UPDATE Productos
+          SET Stock = Stock - @cantidad
+          WHERE Id = @productoId
+            AND company_id = @companyId
+            AND Activo = 1
+            AND Stock >= @cantidad
         `);
 
+      if (stockUpdate.rowsAffected[0] !== 1) {
+        throw new ValidationError(`Stock insuficiente para "${Nombre}"`, 409);
+      }
+
+      const subtotal = Math.round(Number(Precio) * item.cantidad * 100) / 100;
+      total += subtotal;
+
+      await new sql.Request(transaction)
+        .input("ventaId", sql.Int, ventaId)
+        .input("productoId", sql.Int, item.productoId)
+        .input("cantidad", sql.Int, item.cantidad)
+        .input("precio", Precio)
+        .input("costoUnitario", sql.Decimal(10, 2), Costo ?? null)
+        .input("subtotal", subtotal)
+        .input("companyId", sql.Int, companyId)
+        .query(`
+          INSERT INTO DetalleVenta
+            (VentaId, ProductoId, Cantidad, PrecioUnitario, Subtotal, CostoUnitario, company_id)
+          VALUES
+            (@ventaId, @productoId, @cantidad, @precio, @subtotal, @costoUnitario, @companyId)
+        `);
     }
 
-
+    total = Math.round(total * 100) / 100;
 
     await new sql.Request(transaction)
-
-      .input("ventaId", ventaId)
+      .input("ventaId", sql.Int, ventaId)
       .input("total", total)
       .input("companyId", sql.Int, companyId)
-
       .query(`
         UPDATE Ventas
-        SET Total=@total
-        WHERE Id=@ventaId AND company_id=@companyId
+        SET Total = @total
+        WHERE Id = @ventaId AND company_id = @companyId
       `);
-
-
 
     await transaction.commit();
 
-
-
     return {
-      message:"Venta registrada correctamente",
+      message: "Venta registrada correctamente",
       ventaId,
-      total
+      total,
     };
-
-
-  } catch(error){
-
-
-    await transaction.rollback();
-
+  } catch (error) {
+    try {
+      await transaction.rollback();
+    } catch {
+      // la transacción no llegó a iniciarse o ya estaba cerrada
+    }
     throw error;
-
   }
-
 };
-
 
 
 export const obtenerClientes = async (companyId) => {

@@ -92,7 +92,12 @@ export const createAiProviderService = ({
       );
 
       if (!response.ok) {
-        const errorBody = await response.text();
+        let errorBody = "";
+        try {
+          errorBody = await response.text();
+        } catch {
+          // sin cuerpo de error legible; igual se reporta como error del proveedor
+        }
 
         console.error("Error de Gemini:", {
           status: response.status,

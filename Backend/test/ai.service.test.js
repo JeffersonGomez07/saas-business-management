@@ -237,7 +237,12 @@ test("Gemini provider uses a private API key and returns a safe provider error",
 
   const failedProvider = createAiProviderService({
     apiKey: "test-key",
-    fetchImpl: async () => ({ ok: false, status: 429 }),
+    fetchImpl: async () => ({
+      ok: false,
+      status: 429,
+      statusText: "Too Many Requests",
+      text: async () => "quota exceeded",
+    }),
   });
   await assert.rejects(
     failedProvider.generarRespuesta({ message: "¿Cuánto vendí?", businessData: {} }),

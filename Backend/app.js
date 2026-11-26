@@ -4,13 +4,39 @@ import cors from "cors";
 import path from "path";
 import { fileURLToPath } from "url";
 import { verifyToken } from "./src/middlewares/auth.middleware.js";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
+import { errorHandler } from "./src/middlewares/errorhandler.js";
 
 const backendDirectory = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.join(backendDirectory, ".env") });
 
 const app = express(); // Crear instancia de Express
 
-app.use(cors());
+app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
+app.use(
+  cors({
+    origin: (process.env.CORS_ORIGIN ?? "http://localhost:5173").split(","),
+  })
+);
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Demasiados intentos. Inténtalo de nuevo más tarde." },
+});
+
+const aiLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Estás enviando demasiadas consultas. Espera un momento." },
+});
+
+app.get("/health", (req, res) => res.json({ status: "ok" }));
 app.use(express.json()); // Middleware para parsear JSON en las solicitudes
 
 
@@ -32,7 +58,7 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
 }
 
 // Registrar las rutas de usuario
-app.use("/api/auth", authRoutes);
+app.use("/api/auth", authLimiter, authRoutes);
 
 app.use("/api", verifyToken);
 app.use("/api/users", userRoutes);
@@ -46,7 +72,8 @@ app.use("/api", inventarioRoutes);
 app.use("/api", clientesRoutes);
 // Registrar las rutas de reportes
 app.use("/api/reportes", reportesRoutes);
-app.use("/api/ai", aiRoutes);
+
+app.use("/api/ai", aiLimiter, aiRoutes);
 // Registrar las rutas de profiles
 app.use("/api/profile", profileRoutes);
 app.use("/api/companies/invitations", invitacionesRoutes);
@@ -55,6 +82,7 @@ app.use("/uploads", express.static(path.join(process.cwd(), "uploads")));
 
 app.use("/api/notificaciones", notificacionesRoutes)
 
+app.use(errorHandler);
 
 const port = Number(process.env.PORT || 4000);
 app.listen(port, () => {

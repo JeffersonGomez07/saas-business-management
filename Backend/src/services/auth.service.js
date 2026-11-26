@@ -13,15 +13,15 @@ export const login = async (datos) => {
     }
 
     const user = await getUserByEmail(email);
-
+   
     if (!user) {
-        throw new Error("Usuario no existe");
+        throw new Error("Credenciales inválidas");
     }
 
     const validPassword = await bcrypt.compare(password, user.password);
-
+    
     if (!validPassword) {
-        throw new Error("Contraseña incorrecta");
+        throw new Error("Credenciales inválidas");
     }
 
     const token = jwt.sign(

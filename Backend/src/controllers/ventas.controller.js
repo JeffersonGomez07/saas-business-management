@@ -1,4 +1,5 @@
 import * as ventasService from "../services/ventas.service.js"
+import { ValidationError } from "../utils/errors.js";
 
 export const ventas = async (req, res) => {
   try{
@@ -8,7 +9,7 @@ export const ventas = async (req, res) => {
   }catch(error){
     console.error(error);
     res.status(500).json({
-      mensaje:"error al iniciar sesion"
+      mensaje:"Error interno del servidor"
     });
   }
 }
@@ -21,23 +22,23 @@ export const listadoVentas = async (req, res) => {
   }catch(error){
     console.error(error);
     res.status(500).json({
-      mensaje:"error al iniciar sesion"
+      mensaje:"Error interno del servidor"
     });
   }
 }
 
 export const registrarVenta = async (req, res) => {
-  try{
-    const registraVentaResult = await ventasService.registrarVenta(req.body, req.user.companyId);
-    res.json(registraVentaResult);
-
-  }catch(error){
+  try {
+    const resultado = await ventasService.registrarVenta(req.body, req.user.companyId);
+    res.status(201).json(resultado);
+  } catch (error) {
+    if (error instanceof ValidationError) {
+      return res.status(error.statusCode).json({ message: error.message });
+    }
     console.error(error);
-    res.status(500).json({
-      mensaje:"error al iniciar sesion"
-    });
+    res.status(500).json({ message: "No se pudo registrar la venta" });
   }
-}
+};
 
 export const obtenerClientes = async (req, res) => {
   try{
@@ -47,7 +48,7 @@ export const obtenerClientes = async (req, res) => {
   }catch(error){
     console.error(error);
     res.status(500).json({
-      mensaje:"error al iniciar sesion"
+      mensaje:"Error interno del servidor"
     });
   }
 }
@@ -60,7 +61,7 @@ export const obtenerProductos = async (req, res) => {
   }catch(error){
     console.error(error);
     res.status(500).json({
-      mensaje:"error al iniciar sesion"
+      mensaje:"Error interno del servidor"
     });
   }
 }
