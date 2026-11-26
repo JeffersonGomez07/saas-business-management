@@ -1,266 +1,253 @@
-# SaaS Business Management System
+# JGManager · Sistema de gestión empresarial SaaS
 
-A full-stack SaaS application for business management built with React, TypeScript, Node.js, Express, and SQL Server. The system provides tools to manage sales, inventory, customers, reports, user profiles, and notifications through a modern administrative dashboard.
+[![CI](https://github.com/JeffersonGomez07/saas-business-management/actions/workflows/ci.yml/badge.svg)](https://github.com/JeffersonGomez07/saas-business-management/actions/workflows/ci.yml)
 
-## Features
+Aplicación web **multiempresa** para gestionar ventas, inventario, clientes y reportes, con un asistente de IA que responde preguntas sobre los datos del negocio. Full-stack con React, TypeScript, Express y SQL Server.
 
-### Authentication
-- User registration
-- User login
-- JWT authentication
-- Protected routes
-- Company roles and email-bound, single-use invitations
+> 🔗 **Demo en vivo:** _próximamente_
 
-### Dashboard
-- Business metrics
-- Sales summary
-- Inventory overview
-- Customer statistics
-- Interactive charts
+![Dashboard](docs/screenshots/dashboard.png)
 
-### Sales
-- Create sales
-- Sales history
-- Customer selection
-- Product selection
-
-### Inventory
-- Product management (CRUD)
-- Categories
-- Suppliers
-- Stock control
-
-### Customers
-- Customer management
-- Customer registration
-
-### Reports
-- Financial analysis
-- Sales by category
-- Top-selling products
-- PDF report generation
-- Date range filtering
-
-### User Profile
-- Personal information
-- Change password
-- Profile picture upload
-- User preferences
-
-### Notifications
-- Notification center
-- Mark as read
-- Notification counter
-- Clear notifications
+<table>
+  <tr>
+    <td><img src="docs/screenshots/ventas.png" alt="Ventas"></td>
+    <td><img src="docs/screenshots/inventario.png" alt="Inventario"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/reportes.png" alt="Reportes"></td>
+    <td><img src="docs/screenshots/ai.png" alt="Asistente de IA"></td>
+  </tr>
+</table>
 
 ---
 
-# Tech Stack
+## Funcionalidades
 
-## Frontend
-
-- React 18
-- TypeScript
-- Vite
-- React Router v7
-- Tailwind CSS
-- Material UI
-- Radix UI
-- Axios
-- React Hook Form
-- Recharts
-- Sonner
-
-## Backend
-
-- Node.js
-- Express 5
-- SQL Server (mssql)
-- JWT
-- Bcrypt
-- Multer
-- PDFKit
-- CORS
-- Dotenv
+- **Autenticación y multiempresa:** registro, login con JWT, rutas protegidas. Cada empresa ve únicamente sus datos.
+- **Invitaciones:** los propietarios y administradores invitan a nuevos miembros con un código de un solo uso, ligado a un correo y con vencimiento de 7 días.
+- **Ventas:** registro de ventas con varios productos, descuento de stock atómico y validación de existencias, historial y filtros.
+- **Inventario:** CRUD de productos, categorías, proveedores, alertas de stock mínimo y baja lógica.
+- **Clientes:** alta y listado de clientes por empresa.
+- **Dashboard:** métricas, ventas mensuales, ventas por categoría, distribución de productos y ventas recientes con gráficos interactivos.
+- **Reportes:** análisis financiero, ventas por categoría, productos más vendidos, filtro por rango de fechas y exportación a **PDF**.
+- **JGManager AI:** asistente conversacional (Google Gemini) que responde usando solo los datos de la empresa autenticada.
+- **Notificaciones y perfil:** centro de notificaciones, foto de perfil, cambio de contraseña, preferencias y apariencia.
 
 ---
 
-# Project Structure
+## Stack tecnológico
+
+| Capa | Tecnologías |
+|---|---|
+| Frontend | React 18, TypeScript, Vite, React Router 7, Tailwind CSS 4, Radix UI, Recharts, Axios, Sonner |
+| Backend | Node.js, Express 5, mssql, JWT, bcrypt, Multer, PDFKit, Helmet, express-rate-limit |
+| Base de datos | Microsoft SQL Server |
+| IA | Google Gemini (modelo configurable) |
+| Calidad | Node test runner, GitHub Actions (CI), ESLint, TypeScript estricto |
+| Infraestructura | Docker Compose |
+
+---
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+    U[Navegador] --> F["Frontend<br/>React + Vite"]
+    F -->|"REST + JWT"| B["Backend<br/>Express 5"]
+    B --> D[("SQL Server")]
+    B -->|"datos de la empresa"| G["API de Gemini"]
+```
+
+El backend sigue una arquitectura por capas: **rutas → controladores → servicios → base de datos**, con validadores y middlewares separados.
 
 ```text
-SaaS/
-│
-├── Backend/
-│   ├── src/
-│   │   ├── config/
-│   │   ├── controllers/
-│   │   ├── middlewares/
-│   │   ├── models/
-│   │   ├── routes/
-│   │   ├── services/
-│   │   ├── utils/
-│   │   └── validators/
-│   ├── app.js
-│   └── server.js
-│
-└── Frontend/
-    ├── src/
-    │   ├── components/
-    │   ├── hooks/
-    │   ├── pages/
-    │   ├── routes/
-    │   ├── service/
-    │   ├── styles/
-    │   ├── types/
-    │   └── utils/
-    └── App.tsx
+Backend/src
+├── routes/        Definición de endpoints
+├── controllers/   Manejo de HTTP (request/response)
+├── services/      Lógica de negocio y acceso a datos
+├── validators/    Validación de entradas
+├── middlewares/   Autenticación JWT y manejo de errores
+├── config/        Conexión a BD y subida de archivos
+└── utils/         Utilidades (códigos de venta, errores, formato)
 ```
 
 ---
 
-# Technologies
+## Modelo de datos
 
-| Category | Technologies |
-|----------|--------------|
-| Frontend | React, TypeScript, Vite |
-| Styling |
-| Backend | Node.js, Express |
-| Database | SQL Server |
-| Authentication | JWT |
-| Reports | PDFKit |
-| Charts | Recharts |
+```mermaid
+erDiagram
+    companies ||--o{ users : "tiene"
+    companies ||--o{ CompanyInvitations : "emite"
+    companies ||--o{ Categorias : "define"
+    companies ||--o{ Proveedores : "registra"
+    companies ||--o{ Clientes : "atiende"
+    companies ||--o{ Productos : "vende"
+    companies ||--o{ Ventas : "realiza"
+    users ||--o| user_preferences : "configura"
+    users ||--o{ Notificaciones : "recibe"
+    Categorias ||--o{ Productos : "clasifica"
+    Proveedores ||--o{ Productos : "abastece"
+    Clientes ||--o{ Ventas : "compra"
+    Ventas ||--|{ DetalleVenta : "contiene"
+    Productos ||--o{ DetalleVenta : "se vende en"
+```
 
 ---
 
-# Installation
+## Decisiones técnicas
 
-## Clone the repository
+**Multiempresa con aislamiento garantizado en la base de datos.** Todas las tablas de negocio llevan `company_id`, y las relaciones usan **claves foráneas compuestas** `(company_id, id)`. Así, la propia base de datos impide que un producto, cliente o venta se relacione con datos de otra empresa, aunque haya un error en el código.
+
+**La identidad nunca viene del cliente.** El `companyId` y el `userId` se leen del JWT verificado, no del cuerpo ni de la URL. Todas las consultas son parametrizadas y filtran por empresa. El endpoint de IA rechaza cualquier campo que no sea `message`.
+
+**Invitaciones seguras.** El código se guarda como hash SHA-256, está ligado a un correo, vence a los 7 días y se consume una sola vez dentro de una transacción con `UPDLOCK`, lo que evita que dos registros simultáneos reutilicen el mismo código.
+
+**Ventas consistentes.** El registro de una venta es una única transacción: genera el código con bloqueo (sin duplicados bajo concurrencia), descuenta el stock con un `UPDATE ... WHERE Stock >= cantidad` atómico y hace rollback completo si falta existencia. Cada detalle guarda el **costo unitario del momento de la venta**, de modo que los reportes de ganancia no cambian si después se modifica el costo del producto.
+
+**Asistente de IA acotado.** Antes de consultar al modelo, el backend arma un resumen de la empresa autenticada con consultas parametrizadas y límite de tiempo. El prompt de sistema obliga a responder solo con esos datos, a no inventar cifras, a separar hechos de recomendaciones y a distinguir ganancia bruta de neta. El servicio usa inyección de dependencias, por lo que se prueba sin llamar a la API real. El endpoint tiene límite de peticiones para controlar costos.
+
+**Seguridad básica.** Contraseñas con bcrypt, mensajes de login genéricos, Helmet, CORS restringido por variable de entorno, límite de intentos en autenticación, subida de imágenes con validación de tipo y tamaño, y un manejador de errores global que no expone detalles internos.
+
+---
+
+## Inicio rápido
+
+### Opción A: Docker
+
+Requiere [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 
 ```bash
-git clone https://github.com/your-username/saas-business-management.git
+git clone https://github.com/JeffersonGomez07/saas-business-management.git
 cd saas-business-management
+cp .env.example .env        # en Windows: copy .env.example .env
 ```
 
-## Install dependencies
+Edita `.env` (contraseña de SQL Server y un `JWT_SECRET` de al menos 32 caracteres) y ejecuta:
 
-### Backend
+```bash
+docker compose up --build
+docker compose exec backend npm run seed:demo
+```
+
+Abre **http://localhost:5173**.
+
+### Opción B: instalación local
+
+Requisitos: Node.js 22+ y SQL Server (Express o Developer).
+
+1. Crea la base de datos ejecutando `Script/schema.sql` en SSMS o Azure Data Studio. Incluye datos de demostración.
+2. Configura el backend:
+
+   ```bash
+   cd Backend
+   cp .env.example .env      # en Windows: copy .env.example .env
+   ```
+
+   Completa las variables en `Backend/.env` (ver tabla abajo).
+3. Instala dependencias desde la raíz:
+
+   ```bash
+   npm install
+   npm --prefix Backend install
+   npm --prefix Frontend install
+   ```
+4. Crea el usuario demo:
+
+   ```bash
+   npm --prefix Backend run seed:demo
+   ```
+5. Inicia ambos servidores:
+
+   ```bash
+   npm run dev
+   ```
+
+Frontend en **http://localhost:5173** y API en **http://localhost:4000**.
+
+### Usuario de demostración
+
+| Correo | Contraseña | Empresa |
+|---|---|---|
+| `demo@jgmanager.test` | `Demo12345!` | Comercial Gómez |
+
+---
+
+## Variables de entorno
+
+**Backend (`Backend/.env`)**
+
+| Variable | Descripción |
+|---|---|
+| `PORT` | Puerto de la API (por defecto 4000) |
+| `DB_SERVER`, `DB_PORT`, `DB_DATABASE` | Conexión a SQL Server |
+| `DB_USER`, `DB_PASSWORD` | Credenciales de SQL Server |
+| `JWT_SECRET` | Secreto aleatorio de al menos 32 caracteres |
+| `CORS_ORIGIN` | Origen(es) permitidos, separados por coma |
+| `GEMINI_API_KEY` | _Opcional._ Habilita el asistente de IA |
+| `GEMINI_MODEL` | _Opcional._ Modelo de Gemini a utilizar |
+| `AI_PROVIDER_TIMEOUT_MS`, `AI_DATABASE_TIMEOUT_MS` | _Opcionales._ Tiempos límite del asistente |
+
+**Frontend (`Frontend/.env`)**
+
+| Variable | Descripción |
+|---|---|
+| `VITE_API_URL` | URL del backend (por defecto `http://localhost:4000`) |
+
+---
+
+## Pruebas e integración continua
 
 ```bash
 cd Backend
-npm install
+npm test
 ```
 
-### Frontend
+Incluye pruebas del asistente de IA, del middleware de autenticación, de la validación de ventas y de la generación de códigos. Además hay una **prueba de integración multiempresa** que verifica registro, invitaciones, clientes, inventario, ventas, reportes y aislamiento entre empresas. Se omite por defecto; para ejecutarla, crea una base `SaaS_Test` con `Script/schema.sql` y corre:
 
 ```bash
-cd Frontend
-npm install
+RUN_SQL_INTEGRATION_TESTS=1 DB_DATABASE=SaaS_Test npm test
 ```
 
----
+(En PowerShell: `$env:RUN_SQL_INTEGRATION_TESTS="1"; $env:DB_DATABASE="SaaS_Test"; npm test`.)
 
-# Running the Application
-
-## Start both applications
-
-From the project root:
-
-```bash
-npm install
-npm run dev
-```
-
-This command starts both the frontend and backend using **concurrently**.
-
-### Backend
-
-```bash
-npm run dev
-```
-
-### Frontend
-
-```bash
-npm run dev
-```
+GitHub Actions ejecuta pruebas del backend y compilación del frontend en cada push y pull request.
 
 ---
 
-# Environment Variables
+## API
 
-Copy `Backend/.env.example` to `Backend/.env` and set values for your local SQL Server and a unique JWT signing secret. `.env` files are ignored by Git; never commit production credentials.
+Todas las rutas, excepto las de autenticación, requieren `Authorization: Bearer <token>`.
 
-```env
-PORT=4000
-DB_SERVER=localhost
-DB_PORT=1433
-DB_DATABASE=SaaS
-DB_USER=your_sql_server_user
-DB_PASSWORD=your_sql_server_password
-JWT_SECRET=replace-this-with-a-random-secret-of-at-least-32-characters
-```
-
-`JWT_SECRET` must be a private random value (at least 32 characters) and must be identical anywhere the backend signs or verifies tokens. Do not reuse the example value.
-If a credential was previously committed, rotate it; ignoring `.env` does not remove values from Git history.
-
----
-
-# Database
-
-The application uses Microsoft SQL Server. For a new installation, run `Script/schema.sql`. To upgrade an existing installation, first back up the database and run `Script/migrate-multiempresa.sql`.
-
-The migration never creates or joins companies based on `company_name`. Before its first successful run, create each intended company in `dbo.companies` and populate `dbo.LegacyCompanyAssignments` with an explicit mapping for every existing user (`entity_name = 'users'`) and each `Categorias`, `Clientes`, `Proveedores`, `Productos` and `Ventas` row. Set each user mapping's `company_role` to `owner`, `admin`, or `member`; every company with users must have at least one owner. Leave `company_role` NULL for business-data mappings. Multiple users may map to the same `company_id` only when you have confirmed they belong to the same business. The migration derives sale details from their sale and notifications from their user, verifies all records, and applies the assignments and tenant-consistent foreign keys in one transaction. If a mapping is missing or related records belong to different companies, it rolls back. If you already ran an earlier version of this migration, fill `company_role` on every existing user assignment before rerunning this update. The migration-state marker allows safe reruns after new users sign up. Use the final ownership-count query to audit the result. Example: `INSERT dbo.LegacyCompanyAssignments (entity_name, record_id, company_id, company_role) VALUES ('users', 7, 3, 'owner'); INSERT dbo.LegacyCompanyAssignments (entity_name, record_id, company_id) VALUES ('Clientes', 42, 3);`.
-
-New registrations without an invitation create a company, a default `General` category, and user preferences, and the registering user becomes its owner. Owners and admins can issue invitations from Configuración. Each invitation is stored as a hash, bound to one email, expires after seven days, and can be used once; signup with a valid code joins the inviter's company as a member without creating another company. Existing users may share a company only through the confirmed migration mappings. Each private API request requires a valid bearer JWT; company and user identity are taken from the verified token.
-
-Backend tests: run `npm test` from `Backend`. The SQL integration test is skipped unless `RUN_SQL_INTEGRATION_TESTS=1` and `DB_DATABASE=SaaS_Test`; restore or create that disposable database with the application schema first. The integration test exercises registration/login, invitation acceptance and authorization, customers, inventory, sales, reports, and cross-company access, then removes only the companies and records it created.
-
-Main entities include:
-
-- Companies and company invitations
-- Users
-- Products
-- Categories
-- Suppliers
-- Customers
-- Sales
-- Sale Details
-- Notifications
-- User Preferences
+| Módulo | Endpoints principales |
+|---|---|
+| Autenticación | `POST /api/auth/register`, `POST /api/auth/login` |
+| Dashboard | `GET /api/dashboard/resumen`, `/ventas-mensuales`, `/ventas-categorias`, `/distribucion-productos`, `/ventas-recientes` |
+| Ventas | `GET /api/ventas`, `GET /api/listado-ventas`, `POST /api/ventas` |
+| Inventario | `GET /api/inventario`, `GET /api/listado-productos`, `POST /api/productos`, `PUT/DELETE /api/productos/:id` |
+| Clientes | `GET /api/clientes/listado`, `POST /api/clientes/crear` |
+| Reportes | `GET /api/reportes/reportes`, `/analisis-financiero`, `/ventas-por-categoria`, `/top-productos`, `/pdf` |
+| IA | `POST /api/ai/chat` |
+| Perfil | `GET/PUT /api/profile/me`, `/me/photo`, `/me/password`, `/me/preferences` |
+| Notificaciones | `GET /api/notificaciones/:userId`, `PATCH /:id/read`, `DELETE /:id` |
+| Invitaciones | `POST /api/companies/invitations` |
 
 ---
 
-# Project Highlights
+## Limitaciones conocidas y próximos pasos
 
-- Full-stack SaaS architecture
-- RESTful API with Express
-- JWT-based authentication
-- Responsive administrative dashboard
-- Financial reporting and analytics
-- PDF report generation
-- Modular architecture following separation of concerns
-- Reusable UI components
-- Protected routes
-- File upload support
-- Clean and scalable codebase
+- Recuperación de contraseña: la pantalla existe, pero el envío de correo aún no está implementado.
+- El token JWT dura 1 hora y se guarda en `localStorage`, sin refresh token.
+- Los roles (propietario, administrador, miembro) hoy controlan las invitaciones; falta aplicarlos al resto de módulos.
+- Listados sin paginación.
+- Documentación de la API con Swagger/OpenAPI.
+- Pruebas automatizadas del frontend.
+- Exportación a Excel y notificaciones por correo.
 
 ---
 
-# Future Improvements
+## Autor
 
-- Excel export
-- Email notifications
-- Role-based access control
-- Audit logs
-- Swagger API documentation
-- Unit and integration testing
-- Docker support
-- CI/CD pipeline
+**Jefferson Gómez** · Desarrollador de software
 
----
-
-# Author
-
-**Jefferson Gómez**
-
-Software Developer
+[GitHub](https://github.com/JeffersonGomez07)
