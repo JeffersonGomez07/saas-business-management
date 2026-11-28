@@ -45,7 +45,6 @@ export const actualizarPerfil = async (req, res) => {
 
     const filasAfectadas = await profileService.actualizarPerfil(id, datos);
 
-    console.log("Filas afectadas:", filasAfectadas);
 
     if (filasAfectadas === 0) {
       return res.status(404).json({
@@ -65,8 +64,7 @@ export const actualizarPerfil = async (req, res) => {
     console.error("Error al actualizar perfil:", error);
 
     return res.status(500).json({
-      message: "Error al actualizar el perfil",
-      error: error.message
+      message: "Error al actualizar el perfil"
     });
 
   }

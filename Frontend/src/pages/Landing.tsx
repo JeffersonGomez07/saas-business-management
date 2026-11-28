@@ -107,7 +107,7 @@ export default function Landing() {
           ¿Listo para transformar tu negocio?
         </h2>
         <p className="text-xl text-slate-600 mb-8">
-          Únete a miles de negocios que confían en BizManager
+          Organiza tus ventas, inventario y clientes en un solo lugar
         </p>
         <Button size="lg" onClick={() => navigate("/login")}>
           Comenzar Gratis

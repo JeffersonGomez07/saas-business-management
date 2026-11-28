@@ -189,6 +189,27 @@ WHERE accepted_at IS NULL AND revoked_at IS NULL;
 GO
 
 /*=============================================================================
+  7.1 RECUPERACION DE CONTRASEÑA
+  Solo se guarda el hash del token; el token real se envía por correo.
+=============================================================================*/
+CREATE TABLE dbo.PasswordResets (
+    Id INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_PasswordResets PRIMARY KEY,
+    user_id INT NOT NULL,
+    token_hash VARBINARY(32) NOT NULL,
+    created_at DATETIME2 NOT NULL CONSTRAINT DF_PasswordResets_created_at DEFAULT SYSDATETIME(),
+    expires_at DATETIME2 NOT NULL,
+    used_at DATETIME2 NULL,
+    CONSTRAINT FK_PasswordResets_Users
+        FOREIGN KEY (user_id) REFERENCES dbo.users(id),
+    CONSTRAINT UQ_PasswordResets_TokenHash UNIQUE (token_hash)
+);
+GO
+
+CREATE INDEX IX_PasswordResets_User
+ON dbo.PasswordResets(user_id, used_at);
+GO
+
+/*=============================================================================
   8. PREFERENCIAS DE USUARIO
 =============================================================================*/
 CREATE TABLE dbo.user_preferences (

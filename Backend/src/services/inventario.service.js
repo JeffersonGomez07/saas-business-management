@@ -1,6 +1,7 @@
 import pool from "../config/db.js";
 import sql from "mssql";
-import { validarCosto, validarProducto } from "../validators/inventario.validator.js";
+import { validarProducto } from "../validators/inventario.validator.js";
+import { ValidationError } from "../utils/errors.js";
 
 export const obtenerInventario = async (companyId) => {
   
@@ -61,8 +62,13 @@ export const obtenerCategorias = async (companyId) => {
 
 export const eliminarProducto = async(id, companyId)=>{
 
+    const productoId = Number(id);
+    if (!Number.isInteger(productoId) || productoId <= 0) {
+        throw new ValidationError("Identificador de producto inválido");
+    }
+
     const result = await pool.request()
-      .input("id", id)
+      .input("id", sql.Int, productoId)
       .input("companyId", sql.Int, companyId)
       .query(`
         UPDATE Productos
@@ -75,7 +81,7 @@ export const eliminarProducto = async(id, companyId)=>{
 
     if(result.rowsAffected[0]===0){
 
-        throw new Error("Producto no encontrado");
+        throw new ValidationError("Producto no encontrado", 404);
 
     }
 
@@ -88,6 +94,12 @@ export const eliminarProducto = async(id, companyId)=>{
 
 export const actualizarProducto = async(id, datos, companyId)=>{
 
+    const productoId = Number(id);
+    if (!Number.isInteger(productoId) || productoId <= 0) {
+        throw new ValidationError("Identificador de producto inválido");
+    }
+
+    // Misma validación estricta que al crear; devuelve los datos ya normalizados
     const {
         nombre,
         sku,
@@ -97,18 +109,16 @@ export const actualizarProducto = async(id, datos, companyId)=>{
         stock,
         minStock,
         costo
-    } = datos;
+    } = validarProducto(datos);
+    // Si el cliente no envía "costo", se conserva el costo actual
     const actualizarCosto = Object.hasOwn(datos, "costo");
-    if (actualizarCosto) {
-        validarCosto(costo);
-    }
 
     const categoriaResult = await pool.request()
       .input("categoria", sql.VarChar, categoria)
       .input("companyId", sql.Int, companyId)
       .query("SELECT Id FROM Categorias WHERE Nombre=@categoria AND company_id=@companyId");
     if (!categoriaResult.recordset.length) {
-        throw new Error("La categoría no existe");
+        throw new ValidationError("La categoría no existe");
     }
 
     let proveedorId = null;
@@ -118,22 +128,22 @@ export const actualizarProducto = async(id, datos, companyId)=>{
           .input("companyId", sql.Int, companyId)
           .query("SELECT Id FROM Proveedores WHERE Id=@proveedorId AND company_id=@companyId");
         if (!proveedorResult.recordset.length) {
-            throw new Error("El proveedor no existe");
+            throw new ValidationError("El proveedor no existe");
         }
         proveedorId = proveedorResult.recordset[0].Id;
     }
 
     const result = await pool.request()
 
-    .input("id",id)
-    .input("nombre",nombre)
+    .input("id", sql.Int, productoId)
+    .input("nombre", sql.NVarChar(100), nombre)
     .input("sku", sql.VarChar(50), sku || null)
     .input("categoriaId", sql.Int, categoriaResult.recordset[0].Id)
     .input("proveedorId", sql.Int, proveedorId)
-    .input("precio",precio)
-    .input("costo", sql.Decimal(10,2), costo === "" || costo == null ? null : Number(costo))
+    .input("precio", sql.Decimal(10,2), precio)
+    .input("costo", sql.Decimal(10,2), costo)
     .input("actualizarCosto", sql.Bit, actualizarCosto)
-    .input("stock",stock)
+    .input("stock", sql.Int, stock)
     .input("minStock", sql.Int, minStock)
     .input("companyId", sql.Int, companyId)
 
@@ -153,7 +163,7 @@ export const actualizarProducto = async(id, datos, companyId)=>{
     `);
 
     if (result.rowsAffected[0] === 0) {
-        throw new Error("Producto no encontrado");
+        throw new ValidationError("Producto no encontrado", 404);
     }
 
 
@@ -166,8 +176,6 @@ export const actualizarProducto = async(id, datos, companyId)=>{
 export const agregarProducto = async(datos, companyId)=>{
   try {
 
-    validarProducto(datos);
-
     const {
       nombre,
       sku,
@@ -177,7 +185,7 @@ export const agregarProducto = async(datos, companyId)=>{
       stock,
       minStock,
       costo
-    } = datos;
+    } = validarProducto(datos);
 
     // Buscar id de categoría
     const categoriaResult = await pool.request()
@@ -191,7 +199,7 @@ export const agregarProducto = async(datos, companyId)=>{
 
 
     if(categoriaResult.recordset.length === 0){
-    throw new Error("La categoría no existe");
+    throw new ValidationError("La categoría no existe");
 }
 
     const idCategoria = categoriaResult.recordset[0].id;
@@ -212,7 +220,7 @@ export const agregarProducto = async(datos, companyId)=>{
         `);
 
       if (!proveedorResult.recordset.length) {
-        throw new Error("El proveedor no existe");
+        throw new ValidationError("El proveedor no existe");
       }
       proveedorId = proveedorResult.recordset[0].Id;
     }
@@ -220,14 +228,14 @@ export const agregarProducto = async(datos, companyId)=>{
 
 
     await pool.request()
-      .input("Nombre", sql.NVarChar, nombre)
+      .input("Nombre", sql.NVarChar(100), nombre)
       .input("Precio", sql.Decimal(10,2), precio)
       .input("Stock", sql.Int, stock)
       .input("CategoriaId", sql.Int, idCategoria)
-      .input("SKU", sql.VarChar, sku)
+      .input("SKU", sql.VarChar(50), sku)
       .input("ProveedorId", sql.Int, proveedorId)
       .input("MinStock", sql.Int, minStock)
-      .input("Costo", sql.Decimal(10,2), costo === "" || costo == null ? null : Number(costo))
+      .input("Costo", sql.Decimal(10,2), costo)
       .input("companyId", sql.Int, companyId)
       .query(`
         INSERT INTO Productos

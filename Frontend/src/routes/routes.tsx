@@ -3,6 +3,8 @@ import { createBrowserRouter } from "react-router-dom";
 import Landing from "../pages/Landing";
 import Login from "../pages/Login";
 import Register from "../pages/Registro";
+import RecuperarPassword from "../pages/RecuperarPassword";
+import RestablecerPassword from "../pages/RestablecerPassword";
 import PrivateRoute from "./PrivateRoutes";
 
 import Layout from "../pages/Layout";
@@ -29,6 +31,14 @@ export const router = createBrowserRouter([
   {
     path: "/registro",
     element: <Register />,
+  },
+    {
+    path: "/recuperar-password",
+    element: <RecuperarPassword />,
+  },
+  {
+    path: "/restablecer-password",
+    element: <RestablecerPassword />,
   },
   //  APP PROTEGIDA
   {

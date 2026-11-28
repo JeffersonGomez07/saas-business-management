@@ -9,6 +9,7 @@ import { Label } from "../components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Plus, Search, AlertTriangle, Edit, Trash2 } from "lucide-react";
 import { apiFetch } from "../service/api";
+import { toast } from "sonner";
 
 type InventarioProducto = {
   totalProductos : number;
@@ -178,7 +179,7 @@ export default function Inventario() {
     );
 
     if (!res.ok) {
-      throw new Error("No se pudo eliminar");
+      toast.error(await mensajeDeError(res, "No se pudo eliminar")); return;
     }
 
     setListadoProductos((productos) =>
@@ -187,6 +188,15 @@ export default function Inventario() {
 
   } catch (error) {
     console.error(error);
+  }
+};
+
+const mensajeDeError = async (res: Response, porDefecto: string) => {
+  try {
+    const data = await res.json();
+    return data?.message || data?.mensaje || porDefecto;
+  } catch {
+    return porDefecto;
   }
 };
 
@@ -213,7 +223,7 @@ const agregarProducto = async () => {
     );
 
     if (!res.ok) {
-      throw new Error("Error al agregar producto");
+      toast.error(await mensajeDeError(res, "Error al agregar producto")); return;
     }
 
     const data = await res.json();
@@ -252,7 +262,7 @@ const actualizarProducto = async () => {
     );
 
     if (!res.ok) {
-      throw new Error("Error al actualizar el producto");
+      toast.error(await mensajeDeError(res, "Error al actualizar el producto")); return;
     }
 
     await res.json();
